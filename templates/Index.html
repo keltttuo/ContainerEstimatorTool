@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
     <meta charset="UTF-8">
     <title>Container Estimation Tool</title>
     <style>
@@ -108,7 +109,7 @@ document.getElementById('estimationForm').addEventListener('submit', function(e)
         return;
     }
 
-    fetch('/api/estimate', {
+    fetch('/estimate', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json'
@@ -118,6 +119,8 @@ document.getElementById('estimationForm').addEventListener('submit', function(e)
     .then(response => response.json())
     .then(result => {
         const resultDiv = document.getElementById('result');
+        const plotDiv = document.getElementById('plotlyChart');
+
         if (result.container) {
             resultDiv.innerHTML = `
                 <strong>Recommended container:</strong> ${result.container}<br>
@@ -125,9 +128,18 @@ document.getElementById('estimationForm').addEventListener('submit', function(e)
                 <strong>Used weight:</strong> ${result.used_weight_percent || 'N/A'}%<br>
                 <strong>Items packed:</strong> ${result.items_packed || 'N/A'}
             `;
+
+            if (result.plot_json) {
+                const plotData = JSON.parse(result.plot_json);
+                Plotly.newPlot(plotDiv, plotData.data, plotData.layout);
+            } else {
+                plotDiv.innerHTML = "<p style='text-align:center;'>No visualization available.</p>";
+            }
         } else {
             resultDiv.innerHTML = `<strong>Error:</strong> ${result.error || 'Unknown issue occurred.'}`;
+            plotDiv.innerHTML = "";
         }
+
     })
     .catch(error => {
         console.error('Error:', error);
@@ -135,6 +147,11 @@ document.getElementById('estimationForm').addEventListener('submit', function(e)
     });
 });
 </script>
+
+<div id="plotContainer" style="margin-top: 40px;">
+    <h2 style="text-align:center;">3D Load Plan Visualization</h2>
+    <div id="plotlyChart" style="height:600px;"></div>
+</div>
 
 </body>
 </html>

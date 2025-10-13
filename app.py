@@ -1,5 +1,6 @@
 from flask import Flask, render_template, request, jsonify
 from py3dbp import Packer, Bin, Item
+import plotly.graph_objects as go
 
 app = Flask(__name__)
 
@@ -7,7 +8,7 @@ app = Flask(__name__)
 def home():
     return render_template('index.html')
 
-@app.route('/api/estimate', methods=['POST'])
+@app.route('/estimate', methods=['POST'])
 def estimate_container():
     packages = request.get_json()
 
@@ -55,16 +56,48 @@ def estimate_container():
             max_weight = int(container.max_weight)
             used_weight = sum(item.weight for item in container.items)
 
-            print(max_weight, used_weight)
+            
+            plot_json = generate_3d_plot(container)
 
             return jsonify({
                 "container": container_name,
                 "used_volume_percent": round(utilization * 100, 2),
-                "used_weight_percent": round(used_weight / max_weight * 100, 2) if max_weight > 0 else None,
-                "items_packed": len(container.items)
+                "used_weight_percent": round(used_weight / max_weight * 100, 2),
+                "items_packed": len(container.items),
+                "plot_json": plot_json
             })
 
     return jsonify({"container": "Multiple containers needed or items don't fit in standard sizes."})
+
+
+def generate_3d_plot(container):
+    fig = go.Figure()
+
+    for item in container.items:
+        x, y, z = item.position
+        fig.add_trace(go.Mesh3d(
+            x=[x, x+item.width, x+item.width, x, x, x+item.width, x+item.width, x],
+            y=[y, y, y+item.depth, y+item.depth, y, y, y+item.depth, y+item.depth],
+            z=[z, z, z, z, z+item.height, z+item.height, z+item.height, z+item.height],
+            color='lightblue',
+            opacity=0.60,
+            flatshading=True,
+            name=item.name
+        ))
+
+    fig.update_layout(
+        scene=dict(
+            xaxis_title='Width',
+            yaxis_title='Depth',
+            zaxis_title='Height',
+            aspectmode='manual',
+            aspectratio=dict(x=1, y=1, z=2)
+        ),
+        title=f"Load Plan for {container.name} Container"
+    )
+
+    return fig.to_json()
+
 
 if __name__ == '__main__':
     app.run(debug=True)
