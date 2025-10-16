@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <meta charset="UTF-8">
+    <title>Container Estimation Tool</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 40px;
+        }
+        h1 {
+            text-align: center;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+        th, td {
+            border: 1px solid #ccc;
+            padding: 8px;
+            text-align: center;
+        }
+        th {
+            background-color: #f2f2f2;
+        }
+        button {
+            display: block;
+            margin: 0 auto;
+            padding: 10px 20px;
+            font-size: 16px;
+        }
+        #result {
+            text-align: center;
+            font-size: 18px;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<h1>Container Estimation Tool</h1>
+
+<form id="estimationForm">
+    <table id="dataTable">
+        <thead>
+            <tr>
+                <th>Length (cm)</th>
+                <th>Width (cm)</th>
+                <th>Height (cm)</th>
+                <th>Weight (kg)</th>
+                <th>Quantity</th>
+                <th>Stackable</th>
+            </tr>
+        </thead>
+        <tbody>
+            <!-- Generate 10 rows -->
+            <script>
+                for (let i = 0; i < 10; i++) {
+                    document.write('<tr>' +
+                        '<td><input type="number" name="length" step="1" min="0"></td>' +
+                        '<td><input type="number" name="width" step="1" min="0"></td>' +
+                        '<td><input type="number" name="height" step="1" min="0"></td>' +
+                        '<td><input type="number" name="weight" step="1" min="0"></td>' +
+                        '<td><input type="number" name="quantity" step="1" min="1" value="1"></td>' +
+                        '<td><input type="checkbox" name="stackable"></td>' +
+                        '</tr>');
+                }
+            </script>
+        </tbody>
+    </table>
+
+    <button type="submit">Submit</button>
+</form>
+
+<div id="result"></div>
+
+<script>
+document.getElementById('estimationForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+
+    const rows = document.querySelectorAll('#dataTable tbody tr');
+    const data = [];
+
+    rows.forEach(row => {
+        const inputs = row.querySelectorAll('input');
+        const length = parseInt(inputs[0].value);
+        const width = parseInt(inputs[1].value);
+        const height = parseInt(inputs[2].value);
+        const weight = parseInt(inputs[3].value);
+        const quantity = parseInt(inputs[4].value);
+        const stackable = inputs[5].checked;
+
+        if (!isNaN(length) && !isNaN(width) && !isNaN(height) && !isNaN(weight) && !isNaN(quantity)) {
+            data.push({
+                length,
+                width,
+                height,
+                weight,
+                quantity,
+                stackable
+            });
+        }
+    });
+
+    if (data.length === 0) {
+        alert("Please fill in at least one row before submitting.");
+        return;
+    }
+
+    fetch('/estimate', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(data)
+    })
+    .then(response => response.json())
+    .then(result => {
+        const resultDiv = document.getElementById('result');
+        const plotDiv = document.getElementById('plotlyChart');
+
+        if (result.container) {
+            resultDiv.innerHTML = `
+                <strong>Recommended container:</strong> ${result.container}<br>
+                <strong>Used volume:</strong> ${result.used_volume_percent || 'N/A'}%<br>
+                <strong>Used weight:</strong> ${result.used_weight_percent || 'N/A'}%<br>
+                <strong>Items packed:</strong> ${result.items_packed || 'N/A'}
+            `;
+
+            if (result.plot_json) {
+                const plotData = JSON.parse(result.plot_json);
+                Plotly.newPlot(plotDiv, plotData.data, plotData.layout);
+            } else {
+                plotDiv.innerHTML = "<p style='text-align:center;'>No visualization available.</p>";
+            }
+        } else {
+            resultDiv.innerHTML = `<strong>Error:</strong> ${result.error || 'Unknown issue occurred.'}`;
+            plotDiv.innerHTML = "";
+        }
+
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Failed to submit data.');
+    });
+});
+</script>
+
+<div id="plotContainer" style="margin-top: 40px;">
+    <h2 style="text-align:center;">3D Load Plan Visualization</h2>
+    <div id="plotlyChart" style="height:600px;"></div>
+</div>
+
+</body>
+</html>
